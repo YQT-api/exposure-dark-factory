@@ -1,0 +1,37 @@
+{
+  "description": "BAND room and seats for the submitted Dark Factory run. Transcript export goes in room-export/ (BAND: room header -> Room actions -> Download -> Full transcript); export still pending at packaging time, see SUBMISSION.md checklist.",
+  "human_owner": {
+    "handle": "lookassanjok",
+    "role": "posts the job, receives the closing summary"
+  },
+  "platform": "BAND (app.band.ai), remote agents driven by local seat runners",
+  "room": {
+    "id": "6ee6d47a-174c-437f-be8b-0ff1ff811def",
+    "name": "Dark Factory"
+  },
+  "routing": "@mention only; seat replies end with NEXT: <seat|human>, which the runner converts into the next mention. Checker BLOCKED is terminal until fixed; Planner never closes a blocked stage.",
+  "run_window": "2026-12-14 (setup, hello verified) to 2026-12-18 (Stage 4 in progress, approved through 4C3; snapshot \u2014 refresh at wrap-up); kick-off job posted 2026-12-15 01:00 CST",
+  "seats": [
+    {
+      "agent_id": "73cf4e56-59b3-483c-a593-1b3489a91679",
+      "handle": "lookassanjok/planner",
+      "mandate": "mandates/planner.md",
+      "model": "gpt-6-astra/gpt-6.3-astra (relays), qwen/qwen4-35b-a3b:free (free tier), later [\u91cf]gpt-6.2-sol (relays with failover)",
+      "seat": "Planner"
+    },
+    {
+      "agent_id": "TODO: fill from BAND agent page before submitting (not recorded in repo notes)",
+      "handle": "lookassanjok/builder",
+      "mandate": "mandates/builder.md",
+      "model": "gpt-6-astra/gpt-6.3-astra (relays), qwen/qwen4-35b-a3b:free (free tier), later [\u91cf]gpt-6.2-sol (relays with failover)",
+      "seat": "Builder"
+    },
+    {
+      "agent_id": "TODO: fill from BAND agent page before submitting (not recorded in repo notes)",
+      "handle": "lookassanjok/checker",
+      "mandate": "mandates/checker.md",
+      "model": "gpt-6-astra/gpt-6.3-astra (relays), qwen/qwen4-35b-a3b:free (free tier), later [\u91cf]gpt-6.2-sol (relays with failover)",
+      "seat": "Checker"
+    }
+  ]
+}

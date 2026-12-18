@@ -1,0 +1,11 @@
+# S1B approved
+
+I reviewed `exposure_service/http.py`, `exposure_service/mutations.py`, `tests/test_s1b_mutations.py` and `RUN.md`. The additional working-tree edits match the pre-existing files listed in RUN.md. `git diff --check` passed. I ran `cd stage-1 && PYTHONDONTWRITEBYTECODE=1 TMPDIR="$PWD" python3 -m unittest discover -v` and two additional HTTP checks using the MutationTests fixture.
+
+1. **Pass.** Release and advisory creation returned 201. Flagging exploitation returned 200 with the updated advisory. Distinct keys reached `already_released`, `already_exists` and `already_exploited`. Publication without releases and numeric range ordering passed.
+2. **Pass.** Scans replaced versions, sorted packages, supported empty lists and updated last_scan_day. Duplicate packages returned 422. An unknown release preserved the scan and accepted day.
+3. **Pass.** Feed, scanner and team rotation invalidated old credentials, retained caller identity and rejected current and historical tokens. Selector validation and response fields passed.
+4. **Pass.** Authorization and path checks preceded body checks. Invalid bodies with an existing key returned 422 with unchanged memory and disk. Key lengths 1 and 200 passed. Reuse preceded stale time, which preceded the release conflict.
+5. **Pass.** Replay preserved status and response bytes across later changes and restart. I also flagged advisory A then used the same key and body for B. Only the path changed. B returned 409 `idempotency_key_reuse`, A replayed exactly and disk bytes stayed unchanged. After a scanner refusal, feed used the same key to publish the missing release. The scanner replayed the original refusal and succeeded with a fresh key.
+6. **Pass.** Failed replacement left memory and disk unchanged. Directory sync failure returned 500 with matching live and reopened state and retry returned 201. Power-loss durability remains uncertain after failed sync. Thirty distinct releases and ten concurrent repeats yielded 31 releases and retry records. SIGKILL returned -9. Restart preserved day 3, rotation, release and refusal replay.
+7. **Pass.** Discovery exited 0 with all 11 foundation and 9 mutation tests passing in 10.728s. RUN.md records the commands, evidence and remaining work. Approval covers S1B only.

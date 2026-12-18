@@ -1,0 +1,20 @@
+# S3-3D3B Checker review — criterion 27
+
+**27 — APPROVED** at `d4c77e97d17cd89a0ff60be29808f05733d160fd`. **28 — PENDING**, not run or approved. This review does not close Stage 3.
+
+1. **Coverage and carryover — PASS.** Independently checked the [Builder matrix](HANDOFF-S3-3D3B-BUILDER.md) against SPEC-3 and test sources. All 28 rows are present; all 46 unique test references resolve in stdlib discovery. Rows 1–25 cite behavioral assertions. The D2 HTTP timings are separate from discovery, row 26 cites the existing D3A static/direct approval (not a container run), and row 28 explicitly distinguishes adjacent automated tests from the pending live exercise.
+   - `test_s3_2a_contracts.py` asserts the ten-entry success and malformed `requires` table, including equivalent range endpoints; each table rejection checks `422 validation_failed`, unchanged export and identical state bytes. Separate assertions check auth before validation and validation before key reuse, stale time and release conflict. The `via` cases assert direct `lib → [app]` even when the range does not hold; transitive diamond `leaf → [app]` without duplicates; a rootless cycle yields `[]`; a top-level package includes itself; and same-named plain/wren packages have separate roots on both read paths.
+   - `test_s3_3a_planning.py` asserts the exact `api 2.0.0`, `libz 1.1.0`, `worker 2.0.0` rows at three slots and no rows at two. Rule-3 cases cover outgoing range/missing/wrong-ecosystem blocks, incoming blocks, unrelated pre-existing violations and simultaneous legal fixes. D1A/D1B tests assert retry, rewalk and joint selection; D2 discovery asserts repeatability and bounds enumerated work.
+   - Historical tests assert exposure lifetimes over days 3–8, version/`via` evolution and exploited/overdue boundaries; full summary bodies at days 1, 2 and 9; and deployment changes and scan history over days 0–3. The invalid `limit` and `after` cases pin their specific errors ahead of invalid `as_of`. The import compatibility test launches the frozen Stage 2 process and consumes its HTTP export; it checks explicit empty `requires`, ecosystem and quarter preservation, byte-identical plan/scan replay, and inclusive import floor plus pre-floor rejection on all three routes even after advancement. History and round-trip tests check persistence of the floor.
+   - Independently compared every tracked predecessor test file byte-for-byte, inspected the differing sources, and checked declared class/method pairs by AST. Stage 1 retains 42 declarations across five test modules (plus package marker); Stage 2 retains 60 across 11 test modules (plus marker). Compared with Stage 2, only exact `requires`/`via` expectations and the `test_s2b_ecosystem_flow.py` import path differ. The additional Stage 1 differences adapt ecosystem fields and exercise state reopening and legacy replay; no predecessor test method was dropped or renamed.
+2. **Full discovery — PASS.** Independently ran `cd stage-3 && python3 -m unittest discover -s tests -q` from the repo root with sibling stages present, at the exact candidate above, using Python **3.12.3**. The first foreground invocation exceeded the tool's 120 s limit and was not counted. A fresh invocation with captured output ran to completion:
+
+   ```text
+   Ran 319 tests in 156.575s
+
+   OK
+   discovery_exit=0
+   ```
+
+   No skips, failures, errors or expected/unexpected failure statuses were reported. The Stage 1/2 trees and Stage 3 tests and service had no scoped working-tree changes.
+3. **Scope and whitespace — PASS.** `git diff --name-status 87603f0..d4c77e9` contains only the Planner dispatch (`d026227`), six targeted Stage 3 test modules (`f67650e`), and the Builder handoff (`d4c77e9`). No service, Dockerfile, runbook, carried test module or sibling-stage change. `git diff --check`, `git diff --cached --check`, and `git diff --check 87603f0..d4c77e9` all exited 0 with no diagnostics. Checker changed only this review note and preserved unrelated edits. Prior approvals and the historical `f404b05` verdict are unchanged.

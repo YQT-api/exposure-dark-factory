@@ -1,0 +1,91 @@
+{
+  "by_model": {
+    "[\u91cf]gpt-6.2-sol": {
+      "access": "OpenAI-compatible relays (automatic failover)",
+      "calls": 1478,
+      "completion_tokens": 1112537,
+      "prompt_tokens": 37957256,
+      "total_tokens": 39069793,
+      "used_by": [
+        "planner",
+        "builder",
+        "checker"
+      ]
+    },
+    "gpt-6-astra": {
+      "access": "OpenAI-compatible relays (two, automatic failover)",
+      "calls": 2208,
+      "completion_tokens": 463377,
+      "prompt_tokens": 21217672,
+      "total_tokens": 21681049,
+      "used_by": [
+        "planner",
+        "builder"
+      ]
+    },
+    "gpt-6.2-sol": {
+      "access": "OpenAI-compatible relays (automatic failover)",
+      "calls": 3,
+      "completion_tokens": 16378,
+      "prompt_tokens": 173781,
+      "total_tokens": 190159,
+      "used_by": [
+        "planner",
+        "builder",
+        "checker"
+      ]
+    },
+    "gpt-6.3-astra": {
+      "access": "OpenAI-compatible relays (two, automatic failover)",
+      "calls": 583,
+      "completion_tokens": 90648,
+      "prompt_tokens": 3661794,
+      "total_tokens": 3752442,
+      "used_by": [
+        "checker"
+      ]
+    },
+    "qwen/qwen4-35b-a3b:free": {
+      "access": "free tier, after relay balances were exhausted",
+      "calls": 123,
+      "completion_tokens": 129865,
+      "prompt_tokens": 2035337,
+      "total_tokens": 2165202,
+      "used_by": [
+        "planner",
+        "builder",
+        "checker"
+      ]
+    }
+  },
+  "by_seat": {
+    "builder": {
+      "calls": 2221,
+      "completion_tokens": 1040682,
+      "prompt_tokens": 38999600,
+      "total_tokens": 40040282
+    },
+    "checker": {
+      "calls": 1079,
+      "completion_tokens": 388114,
+      "prompt_tokens": 14980178,
+      "total_tokens": 15368292
+    },
+    "planner": {
+      "calls": 1095,
+      "completion_tokens": 384009,
+      "prompt_tokens": 11066062,
+      "total_tokens": 11450071
+    }
+  },
+  "cost_note": "No per-token price is claimed: the relays were prepaid balances and the free model was free. Relay balances were exhausted mid-Stage-3 and free models delisted, pausing the run; supply was later restored through new relays with automatic failover. See PRESENTATION.md.",
+  "counting_basis": "Logged calls only, 2026-12-15T00:16:47 UTC to 2026-12-18T05:28:45 UTC (snapshot 2026-12-18; refresh at wrap-up). An earlier log segment (2026-12-14 evening to 2026-12-15 morning, lost when the VM/tmp was reset) was recorded at the time as roughly 280 calls / 5.40M tokens plus a further ~14 calls / 0.12M tokens, i.e. about 5.52M tokens not in the totals below. Token counts are provider-reported; relay providers add fixed prompt overhead per call, so prompt tokens dominate.",
+  "description": "Model usage for the Dark Factory run, counted from the seat runner's per-call usage log (logs/usage.log, not committed). One line per model API call with seat, model, prompt/completion/total tokens as reported by the provider.",
+  "generated": "2026-12-18",
+  "logged_totals": {
+    "calls": 4395,
+    "completion_tokens": 1812805,
+    "prompt_tokens": 65045840,
+    "total_tokens": 66858645
+  }
+}
