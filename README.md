@@ -15,7 +15,7 @@ standard-library-only HTTP service: no package installation, no outbound
 network at runtime, durable JSON state with atomic replace and idempotent
 replay of accepted mutations.
 
-## Status (honest, as of 2026-12-18)
+## Status (final, 2026-12-19)
 
 - **Stage 1 — complete and Checker-approved.** Deployments, releases,
   advisories, scans, exposures with fix-by days, daily patch plan,
@@ -31,19 +31,20 @@ replay of accepted mutations.
   substage after catching an ordinary-selection regression the
   Builder's own tests missed (see `stage-3/REVIEW-S3-3D1A-CHECKER.md`);
   the fix was re-verified before the stage closed.
-- **Stage 4 — in progress.** Durable moments, effective/late scan
-  publication and historical known-reads are Checker-approved through
-  substage 4C3 (381 tests at that checkpoint); substage 4D1 onward is
-  still being built as of 2026-12-18.
+- **Stage 4 — complete and Checker-approved.** Amended/withdrawn
+  advisories, late scans with effective publication, accepted risk,
+  failed-upgrade replanning, durable moments and historical known-reads.
+  All 23 acceptance criteria approved and committed; 409 tests. The
+  fleet-scale gate (criterion 20) reproduced five durable HTTP responses
+  in at most 0.574 s each, inside the 1 s/request budget.
 
-Per the official rules, stages 2–4 are optional and you submit the stages
-you finished, so Stages 1–3 already form a complete entry; Stage 4 is
-included as work-in-progress evidence, clearly labelled as such.
+All four stages are complete. Each stage folder is a self-contained
+service graded against every suite up to its number.
 
 ## Run it
 
-Stage 3 is the latest complete stage (Stage 2 shown; every stage
-folder runs the same way):
+Stage 4 is the final stage (Stage 2 shown for the dashboard; every
+stage folder runs the same way):
 
 ```sh
 cd stage-2
@@ -99,7 +100,9 @@ stage-2/          Stage 2 service (complete): + ecosystems, slot-sharing
                   plans, yanks, freezes, dashboard
 stage-3/          Stage 3 service (complete, 28 criteria approved):
                   + dependencies, via, as_of
-stage-4/          Stage 4 service (in progress, approved through 4C3)
+stage-4/          Stage 4 service (complete, 23 criteria approved):
+                  + amendments/withdrawals, late scans, accepted risk,
+                  failed-upgrade replanning, fleet-scale gate
 usage.json        model usage / cost record for the run
 room.json         BAND room and seat identification
 PRESENTATION.md   submission presentation (PDF source)

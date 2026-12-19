@@ -1,6 +1,6 @@
 # Factory
 
-A three-seat software factory that runs in one BAND Desktop room. Each seat
+A three-seat software factory that runs in one BAND room. Each seat
 is a separate coding-agent participant with its own mandate file in
 `mandates/`; the mandates are generic and contain no task detail, so the
 same factory can be pointed at a new job by posting that job in the room.
@@ -9,28 +9,47 @@ same factory can be pointed at a new job by posting that job in the room.
 
 | Seat | Mandate | Owns | Runtime / model |
 | --- | --- | --- | --- |
-| Planner | `mandates/planner.md` | Ordered stages, numbered acceptance criteria, closing summary | BAND remote agent (`lookassanjok/planner`) driven by a local seat runner; model `gpt-6-astra` via an OpenAI-compatible relay |
-| Builder | `mandates/builder.md` | Code and tests for one stage at a time, handoff note with real command output | BAND remote agent (`lookassanjok/builder`), same runner; model `gpt-6-astra` via relay |
-| Checker | `mandates/checker.md` | Independent re-run of every check, per-criterion verdict, veto | BAND remote agent (`lookassanjok/checker`), same runner; model `gpt-6.3-astra` via relay (different model from Builder), later `qwen/qwen4-35b-a3b:free` when relay balance ran out |
+| Planner | `mandates/planner.md` | Ordered stages, numbered acceptance criteria, closing summary | BAND remote agent `lookassanjok/planner` (agent ID `73cf4e56-59b3-483c-a593-1b3489a91679`) driven by a local seat runner |
+| Builder | `mandates/builder.md` | Code and tests for one stage at a time, handoff note with real command output | BAND remote agent `lookassanjok/builder` (agent ID `1c25abdd-5ad3-4638-aa23-984acf1078ac`), same runner |
+| Checker | `mandates/checker.md` | Independent re-run of every check, per-criterion verdict, veto | BAND remote agent `lookassanjok/checker` (agent ID `b8edfdd1-514a-4280-bf32-101790ce2efe`), same runner |
 
-Runtime detail, as actually run (2026-12-14 to 2026-12-17): each seat is a
+Models over the run (all via OpenAI-compatible relays with automatic
+failover, except the free-tier interval): Planner/Builder started on
+`gpt-6-astra` and the Checker on `gpt-6.3-astra` — deliberately a
+different model from the Builder — then all seats ran
+`qwen/qwen4-35b-a3b:free` while relay supply was out, and finished on
+`gpt-6.2-sol`. Per-model call/token counts are in `usage.json`.
+
+Runtime detail, as actually run (2026-12-14 to 2026-12-19): each seat is a
 BAND remote agent joined to one room ("Dark Factory"); a small local
 runner process per seat subscribes to the room over the BAND agent API,
 feeds @mentions to the seat's model with its mandate as the system
 prompt, and gives the model file/command tools confined to this
 repository. Replies route by a trailing `NEXT: <seat|human>` line that
 the runner turns into the next @mention. Seats run as systemd units with
-automatic restart. Model access was the fragile part: Gemini free tier
-(20 requests/day/model) was far too small, so the run used
-OpenAI-compatible relays with automatic failover between two of them,
-and finally a free model when both relay balances were exhausted.
-Per-seat call/token counts are in `usage.json`; the room and seats are
+automatic restart. Model access was the fragile part, and the supply chain changed several
+times mid-run: Gemini's free tier (20 requests/day/model) was far too
+small; the first two relays' prepaid balances were exhausted during
+Stage 3; a free model (`qwen/qwen4-35b-a3b:free`) carried the seats
+until its provider delisted the free variants on 2026-12-17, stopping
+the factory outright; two further relays (one later running low) and
+finally a third relay restored supply with automatic failover and a
+lean-context protocol (targeted file reads, small dispatches, early
+checkpoint commits) for the rest of Stages 3–4. No per-token dollar
+figure is claimed: access was prepaid relay balances plus the free
+interval. Measured usage: 5,562 logged model calls / 95,705,796 tokens
+(2026-12-15 to 2026-12-19), plus an earlier log segment of roughly
+5.52M tokens lost in a VM reset; see `usage.json` for the full
+per-seat/per-model breakdown and counting basis. The room and seats are
 identified in `room.json`.
 
 All three seats share one working directory (this repository) so the plan,
-the code, and the review are the same files for everyone. The checker runs
-on a different model from the builder, so the seat judging the work does
-not share the author's blind spots.
+the code, and the review are the same files for everyone. The Checker
+started on a different model from the Builder so the seat judging the work
+would not share the author's blind spots; during the free-model interval
+and the final relay leg all seats converged on the same model, and the
+independence then rested on the mandate, the separate context, and the
+requirement to re-run every check rather than trust the handoff.
 
 ## Who talks to whom
 
@@ -68,7 +87,7 @@ no shared record of who claimed what, and no seat able to say no.
 ## Evidence kept in this repository
 
 - `mandates/` — the three generic seat mandates.
-- `stage-1/`, `stage-2/`, `stage-3/` — the service per stage, each with
+- `stage-1/` … `stage-4/` — the service per stage, each with
   `HANDOFF-*.md` (Builder evidence) and `REVIEW-*.md` (Checker verdicts,
   including BLOCKED ones) written by the seats during the run.
 - `usage.json` — model calls and tokens per seat/model for the run.

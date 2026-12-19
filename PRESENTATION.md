@@ -5,8 +5,8 @@ Team: Dark Factory Solo YQT (one human, three agent seats).
 
 One line: three BAND seats — Planner, Builder, Checker — built Exposure,
 a fleet patch-planning backend, in numbered criteria with independent
-re-runs and a Checker veto. Stages 1–3 complete; Stage 4 in progress.
-The veto caught a real regression before it shipped.
+re-runs and a Checker veto. All four stages complete and
+Checker-approved. The veto caught a real regression before it shipped.
 
 ```
             job (one message)
@@ -40,8 +40,11 @@ The veto caught a real regression before it shipped.
   for everyone; nothing important lives only in chat history (which
   truncates — the factory learned to route verdicts through
   HANDOFF/REVIEW files when room history dropped them).
-- **Checker independence.** The Checker runs a different model from the
-  Builder (`gpt-6.3-astra` vs `gpt-6-astra` on the relays), re-runs every
+- **Checker independence.** The Checker started on a different model from
+  the Builder (`gpt-6.3-astra` vs `gpt-6-astra` on the relays; all seats
+  later converged on the same model during the free/relay legs, when
+  independence rested on mandate, separate context, and re-running), and
+  re-runs every
   check itself, reads the diff, and gives a per-criterion verdict.
   BLOCKED is terminal for that substage until the Builder fixes it; the
   Planner never closes a blocked stage. The closing summary to the human
@@ -82,19 +85,18 @@ Counted from the seat runner's per-call usage log (`usage.json`):
 
 | Seat | Calls | Total tokens |
 | --- | ---: | ---: |
-| Planner | 1,095 | 11,450,071 |
-| Builder | 2,221 | 40,040,282 |
-| Checker | 1,079 | 15,368,292 |
-| **Logged total** | **4,395** | **66,858,645** |
+| Planner | 1,372 | 18,596,470 |
+| Builder | 2,770 | 53,620,772 |
+| Checker | 1,420 | 23,488,554 |
+| **Logged total** | **5,562** | **95,705,796** |
 
-Counting basis, honestly: snapshot 2026-12-18, log covers 2026-12-15
-00:16 to 2026-12-18 05:28 (UTC); refresh at wrap-up. An earlier segment
+Counting basis, honestly: final log covers 2026-12-15 00:16 to
+2026-12-19 01:23 (UTC timestamps as logged). An earlier segment
 (2026-12-14 evening to 2026-12-15 morning) was lost in a VM reset and
-was recorded at the time as roughly 5.52M tokens not in the table.
-Prompt tokens dominate (65.0M of the logged
-66.9M) because relay providers add fixed prompt
-overhead and Builder turns carry large file context; completion was
-only 1.81M.
+was recorded at the time as roughly 5.52M tokens not in the table, so
+the true total is about 101.2M tokens. Prompt tokens dominate (93.0M
+of the logged 95.7M) because relay providers add fixed prompt overhead
+and Builder turns carry large file context; completion was only 2.66M.
 
 No per-token dollar figure is claimed: model access was prepaid
 OpenAI-compatible relays (automatic failover between them) plus a free
@@ -112,8 +114,8 @@ The Checker re-ran the older planning suites the Builder had not run —
 18 tests, **5 failures**. Ordinary selection had regressed: with releases
 2.0.0 and 10.0.0 available it picked **10.0.0** instead of the oldest
 eligible 2.0.0 (raw string sorting), a shared-slot plan returned 0
-upgrades instead of 3, a daily-slot loss figure came out 980 instead of
-340. The Checker proved it was a regression by loading the parent
+upgrades instead of 3, a daily-slot loss figure came out 980 instead of 340.
+The Checker proved it was a regression by loading the parent
 commit's `planning.py` in memory: all 18 passed there.
 
 Verdict: **BLOCKED**, with a minimal reproduction and the exact helper
@@ -137,23 +139,26 @@ the work still did not ship.
   between releases, top-level packages behind an exposure (`via`),
   historical `as_of` reads. All 28 criteria approved, including the
   D1A fix after the BLOCKED verdict above.
-- **Stage 4 — in progress.** Durable moments, effective/late scan
-  publication and historical known-reads Checker-approved through
-  substage 4C3 (381 tests at that checkpoint); 4D1 onward still being
-  built as of 2026-12-18.
+- **Stage 4 — complete, Checker-approved** (409 tests). Amended and
+  withdrawn advisories, late scans with effective publication, accepted
+  risk, failed-upgrade replanning, durable moments, historical
+  known-reads. All 23 criteria approved and committed. The fleet-scale
+  gate reproduced five durable HTTP responses in at most 0.574 s each,
+  inside the 1 s/request budget — after an earlier attempt measured
+  over 2 s and the Checker blocked it until the selector was fixed.
 
-Stages 2–4 are optional per the rules, so Stages 1–3 are submitted as
-the complete entry, with Stage 4 included as labelled work-in-progress.
+All four stages are submitted complete.
 
 ## 6. What broke, honestly
 
 The factory's single point of failure was model supply, not coordination.
 Mid-Stage-3 both relay balances hit zero (403 INSUFFICIENT_BALANCE), and
-the free fallback models were then delisted by their provider; all three
-seats stopped with D1A mid-fix. Supply was later restored through new
-relays with automatic failover and a lean-context protocol, and Stages 3
-and 4 resumed — but a dark factory that cannot buy tokens is just a
-dark room.
+the free fallback models were then delisted by their provider on
+2026-12-17; all three seats stopped with D1A mid-fix. Supply was
+restored through new relays with automatic failover and a lean-context
+protocol — one of those relays later ran low and a final third relay
+carried Stage 4 to completion — but a dark factory that cannot buy
+tokens is just a dark room.
 
 What we would change next time:
 

@@ -121,7 +121,7 @@ A fresh `POST /deployments/{id}/scans` may report a day up to 14 days
 before the fleet's highest accepted day, inclusive. The earliest accepted
 scan day is `max(highest_day - 14, scan_floor)`. A fresh scan before that
 boundary returns `409 stale_time`; all other timed mutations still reject
-a day below the highest accepted day. The order is token, permission,
+ a day below the highest accepted day. The order is token, permission,
 deployment lookup, key/body validation, replay or key reuse check, stale
 time, then release eligibility. Exact retries return their cached status
 and body even after their day is outside the window or below the import
@@ -129,157 +129,62 @@ floor.
 
 A scan can install only releases available at its effective moment, after
 previously accepted same-day requests (Planner D7). A later release is
-`409 unknown_release` even if it is in the current catalog. Ecosystem
-version equivalence still applies, and a yank does not bar the installed
-version. A first stale or unknown-release response can be cached without
-changing the accepted day, domain state or snapshot history.
+`409 unknown_release` even if it is in the current catalog. Ecosystem version
+equivalence still applies, and a yank does not bar the installed version.
+A first stale or unknown-release response can be cached without changing
+the accepted day, domain state or snapshot history.
 
 A late report changes the deployment and its open exposure lifetimes from
-its effective position until superseded. An empty scan can close an
-exposure and a following matching scan reopens it with a new `opened_day`.
-Current and `as_of` views reflect the resulting scan and advisory order;
-the fleet day never goes backwards. Scan POST returns the current
-deployment (Planner D8): its packages and `last_scan_day` still come from
-the latest effective scan, even if that scan supersedes the new report.
-Existing plans and cached responses retain their original bytes; a new
-plan uses the recomputed current exposures.
+its effective position until superseded. An empty scan can close an exposure
+and a following matching scan reopens it with a new `opened_day`. Current
+and `as_of` views reflect the resulting scan and advisory order; the fleet
+day never goes backwards. Scan POST returns the current deployment (Planner
+D8): its packages and `last_scan_day` still come from the latest effective
+scan, even if that scan supersedes the new report. Existing plans and cached
+responses retain their original bytes; a new plan uses the recomputed current
+exposures.
 
-The service publishes the live state, scan response, acceptance moment and
-updated snapshots together. Native snapshots follow effective day and
-same-day acceptance order. Each has the applicable successful replay
-prefix. The inserted snapshot inherits replay entries from its predecessor
-(or the baseline); existing snapshots retain their original refusals
-(Planner D9). The legacy baseline and inherited snapshots are unchanged.
-Format 2 export/import and restart preserve the result.
+## 4E1 quarter transfer verification
 
-Run from `stage-4`:
+Use distinct temporary `STATE_PATH`s and ports for each service. Launch
+`python3 -m exposure_service` from the directory of the stage you want to run.
+Transfer the source's `GET /_test/export` body as-is to the recipient's
+`POST /_test/import` (expect `204`); stop and relaunch the recipient against
+its same state path to check persistence. For example, with services already
+running, `SOURCE` and `TARGET` set to their localhost base URLs, and `WORK`
+set to a private temporary directory:
+
+```sh
+curl -fsS "$SOURCE/_test/export" -o "$WORK/quarter.json" &&
+  curl -fsS -o /dev/null -w '%{http_code}\n' \
+    -H 'Content-Type: application/json' --data-binary "@$WORK/quarter.json" \
+    "$TARGET/_test/import"
+```
+
+Import replaces the recipient state and carries its source credentials and
+saved replies. Use the test routes only in a local test environment; remove
+the temporary exports and state files after verification, and do not commit
+them.
+
+To reproduce the combined transfer check, run this from `stage-4/` in the
+full checkout (the test launches the unchanged sibling Stage 2 and Stage 3
+services and cleans up its own stores):
 
 ```sh
 export PYTHONDONTWRITEBYTECODE=1
-python3 -m unittest tests.test_s4_c2b2_late_scans -q
-python3 -m unittest discover -s tests -q
+python3 -m unittest tests.test_s4_e1_transfer -q
 ```
 
-## 4C3 reading what was known
-
-`GET /exposures` and `GET /summary` accept `known` only with `as_of`, for
-example `/summary?as_of=4&known=6`. Each is a single nonnegative decimal
-day; leading zeros are allowed. The service checks `limit` and `after`
-on exposures first, then `as_of` (including `history_floor`), then `known`.
-Missing `as_of` or invalid `known` returns `422 validation_failed`.
-The bounds are inclusive: `max(as_of, known_floor) <= known <= highest_day`.
-The `known_floor` is the highest day of a legacy import (zero after reset),
-independent of the earlier history that may still be readable with `as_of`.
-
-The service stops before the first successful request accepted with a
-request day above `known`. Later arrivals are excluded even if they report
-an earlier day. Refusals and retries do not move that cutoff. The retained
-requests apply by day and then acceptance order within a day, with scan and
-exposure history reconstructed before filtering and paging. Deadlines,
-flags and risk are evaluated at `as_of`; a backdated exploit flag counts
-only if it was learned within the prefix or inherited from a legacy import.
-Authentication uses current credentials. Reads make no changes to state,
-and restart and format 2 transfer preserve both floors and results.
-
-Run from `stage-4`:
-
-```sh
-export PYTHONDONTWRITEBYTECODE=1
-python3 -m unittest tests.test_s4_c3_known_reads -q
-python3 -m unittest discover -s tests -q
-```
-
-## 4D1 risk acceptance and reads
-
-A team can accept an open exposure on one of its deployments; ops can
-accept an open exposure on any deployment. Send `POST /acceptances` with
-an `Idempotency-Key` of 1–200 characters and exactly this body shape:
-
-```json
-{"deployment_id":"d1","advisory_id":"A1","until":40,"day":12}
-```
-
-Both IDs use the inherited identifier syntax. `day` and `until` are
-nonnegative integers, and `until` must be at least `day`. Success is
-`201 {"acceptance":{"deployment_id":"d1","advisory_id":"A1","from":12,"until":40}}`.
-The highest accepted day can advance to `day`, not `until`.
-
-Like freezes (Planner D2), the service checks token, permission, key
-and body validation, replay or key reuse, stale time, deployment ownership
-or existence, then exposure eligibility. Feed and scanner get `403` before
-validation. Invalid bodies return `422 validation_failed` even when the
-deployment is missing. A valid fresh-key stale request returns
-`409 stale_time` before a deployment `404 not_found` (also used for another
-team's deployment). A visible deployment without an open exposure to the
-advisory, including an unknown advisory, returns `409 not_exposed`. For a
-valid body, the same caller identity, key, path and body replay the original
-status and bytes, even after a token rotation or a change in eligibility.
-Changing a valid body or path with a used key returns
-`409 idempotency_key_reuse`. First stale-time or required-state refusals only
-save the replay record; retries, validation errors and reuse do not write.
-
-Intervals accumulate per deployment/advisory pair. Each exposure row has
-`accepted_until`: the largest `until` of an interval covering the selected
-day (both ends inclusive), or `null`. Current reads use the highest accepted
-day; `as_of` reads use that day, within the `known` prefix when supplied.
-An interval follows the pair across closures and reopenings (D10), even if a
-late scan removes the exposure from the acceptance's original effective day.
-It does not move `fix_by` or change the installed version, `via`, or exploitation
-flag. Covered exposures still count as open and, when exploited, as exploited
-open, but add no risk or overdue count. The dashboard keeps its existing
-state labels: `exploited` for an exploited accepted row and `open` otherwise.
-Risk and overdue status follow the usual rules again after coverage expires.
-
-Format 2 saves the intervals with the live state and relevant snapshots.
-Earlier images without the field mean no intervals (D11). Restart and import
-retain the three read/scan floors, inherited history, and cached response
-bytes. The importer checks interval and native moment consistency without
-rechecking exposure eligibility against revised scan history.
-
-Run from `stage-4`:
-
-```sh
-export PYTHONDONTWRITEBYTECODE=1
-python3 -m unittest tests.test_s4_d1_acceptances -q
-python3 -m unittest discover -s tests -q
-```
-
-## 4D2 accepted-risk plans and failed upgrades
-
-Plans use the requested `day`, not the prior highest accepted day, and
-match acceptances by deployment and advisory. Under Planner D12
-(human-overridable), an open pair covered on the plan day is excluded
-from closure gains, tie-break counts, ordinary retries and joint search
-objectives for that entire plan, even if its interval ends during the
-lookahead. A plan may leave slots unused when only accepted exposures
-could be fixed. Acceptance is not a freeze: a valid upgrade can close
-an accepted pair incidentally or be a dependency helper for an uncovered
-pair. Normal requirement checks and shared-slot accounting still apply.
-
-An exposure left open is not newly exposed. If a target would open a
-pair not currently exposed, including re-entry into a range, it is
-scored as opening on the plan day. Its penalty is zero on covered days
-and uses normal daily weight after coverage expires. Both interval ends
-are inclusive: `[0,0]` can suppress a fix on day 0, but not on day 1
-if the exposure remains open and the deployment is eligible.
-
-A plan is advice, not a scan. If a team does not carry out an upgrade,
-its installed packages, last scan and open exposure lifetimes are
-unchanged. A later eligible day's plan can propose the same fix again;
-a scan reporting the fixed version closes the exposure. One plan per
-day still applies. Exact idempotent retries return the originally stored
-status and bytes, even after time, coverage or installed versions change.
-
-Run from `stage-4`:
-
-```sh
-export PYTHONDONTWRITEBYTECODE=1
-python3 -m unittest tests.test_s4_d2_accepted_planning -q
-python3 -m unittest discover -s tests -q
-```
+The test imports a real Stage 2 quarter into Stage 3, advances it, then
+imports that export into Stage 4. It checks the inherited `as_of` floor
+separately from the Stage 3 cutoff for scans and `known`, and retries the
+original requests against the original status and body bytes. The migrated
+quarter is extended with native mutations, reopened, then transferred as
+format 2 into an independent store. Both stores must preserve the complete
+image and produce the same results for fresh late-scan and planning
+requests; an inconsistent interval must leave the recipient unchanged.
 
 ## Inherited Stage 3 operating guide
-
 
 The Stage 3 runtime is self-contained in `exposure_service/` and uses only the
 Python 3.12 standard library. No package installation or network fetch is
@@ -289,7 +194,7 @@ otherwise.
 ## Direct launch
 
 ```sh
-cd stage-3
+cd stage-4
 PORT=18765 STATE_PATH="$PWD/state.json" python3 -m exposure_service
 ```
 
@@ -322,18 +227,18 @@ mutations. Do not share a live state file with another service instance.
 
 Prerequisites: Docker and a **locally cached `python:3.12-slim` base image** on
 the builder. Provision that base separately before going offline. The build
-context is `stage-3`, and the recipe copies only `exposure_service/`, not tests,
+context is `stage-4`, and the recipe copies only `exposure_service/`, not tests,
 repository state, fixtures, or logs. It performs no installs or network fetches.
 Use a clean checkout for the build context: `COPY` includes any local files
 inside `exposure_service/`, such as Python bytecode caches from direct runs.
 
 ```sh
 docker image inspect python:3.12-slim >/dev/null
-docker build --pull=false --network=none -t exposure-service:stage3 stage-3
-docker volume create exposure-stage3-state
-docker run -d --name exposure-stage3 -p 8080:8080 \
+docker build --pull=false --network=none -t exposure-service:stage4 stage-4
+docker volume create exposure-stage4-state
+docker run -d --name exposure-stage4 -p 8080:8080 \
   -e PORT=8080 -e STATE_PATH=/var/lib/exposure/state.json \
-  -v exposure-stage3-state:/var/lib/exposure exposure-service:stage3
+  -v exposure-stage4-state:/var/lib/exposure exposure-service:stage4
 curl -fsS http://127.0.0.1:8080/health
 curl -fsS http://127.0.0.1:8080/dashboard
 ```
@@ -349,11 +254,11 @@ the **same named volume** again. For example, this changes both the host and
 container ports and keeps the previous state:
 
 ```sh
-docker stop exposure-stage3
-docker rm exposure-stage3
-docker run -d --name exposure-stage3 -p 18080:9090 \
+docker stop exposure-stage4
+docker rm exposure-stage4
+docker run -d --name exposure-stage4 -p 18080:9090 \
   -e PORT=9090 -e STATE_PATH=/var/lib/exposure/state.json \
-  -v exposure-stage3-state:/var/lib/exposure exposure-service:stage3
+  -v exposure-stage4-state:/var/lib/exposure exposure-service:stage4
 curl -fsS http://127.0.0.1:18080/health
 curl -fsS http://127.0.0.1:18080/dashboard
 ```
@@ -377,14 +282,14 @@ above are separately runnable instructions, not Docker execution evidence.
 
 ## Direct launch sanity check
 
-From the repository root, this launches the documented module from `stage-3/`
+From the repository root, this launches the documented module from `stage-4/`
 on a free non-default port with a temporary state path, checks both public
 endpoints, stops the process, and removes its temporary directory. It uses no
 third-party packages. This checks the runbook launch contract only; it does not
 exercise persistence across SIGKILL or satisfy criterion 28.
 
 ```sh
-cd stage-3
+cd stage-4
 PYTHONDONTWRITEBYTECODE=1 python3 - <<'PY'
 import json
 import os
@@ -397,7 +302,7 @@ import time
 from urllib.error import URLError
 from urllib.request import urlopen
 
-with tempfile.TemporaryDirectory(prefix=".s3-d3a-", dir=Path.cwd()) as tmp:
+with tempfile.TemporaryDirectory(prefix=".s4-e2c-", dir=Path.cwd()) as tmp:
     state_path = str(Path(tmp) / "state.json")
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
@@ -443,53 +348,17 @@ PY
 
 ## Tests and delivery status
 
-Run the complete Stage 3 suite from the repository root:
+Run the complete Stage 4 suite from the repository root:
 
 ```sh
-cd stage-3 && python3 -m unittest discover -s tests -q
+cd stage-4 && python3 -m unittest discover -s tests -q
 ```
 
-Keep the sibling `stage-1/` and `stage-2/` checkouts in the repository layout
-for carried compatibility coverage. In particular,
-`tests/test_s3_3c1_import.py` launches the unchanged sibling Stage 2 service to
-obtain genuine exports; an isolated copy of `stage-3/` is sufficient for the
-runtime/image, but not for this complete checkout-based test workflow. The
-suite can exceed two minutes. This D3A runbook update makes no new full-suite
-claim; criterion 27's coverage audit/full run and criterion 28's live exercise
-remain separate delivery gates.
-
-## Recorded Stage 3 behavior and decisions
-
-The carried release/advisory/scan, authentication, caller-scoped idempotency,
-ecosystem, slot-sharing and persistence contracts still apply. See
-[SPEC-3](SPEC-3.md) and the inherited [Stage 2](../SPEC-2.md) and
-[Stage 1](../SPEC.md) specifications for endpoint details. Stage 3 adds:
-
-- **Requirements and `via`:** releases carry at most ten same-ecosystem
-  requirements, defaulting to `[]`. Declared edges between installed packages
-  determine top-level reachability even when a required range is not satisfied;
-  cycles terminate. Every exposure, including historical ones, carries `via`.
-  See the recorded [requires/via implementation](HANDOFF-S3-2B-BUILDER.md) and
-  [declared-edge clarification](REVIEW-S3-2A-FOLLOWUP-CHECKER.md).
-- **Historical reads and imports:** end-of-day `as_of` reconstruction uses
-  durable snapshots; exploited/overdue use the requested day. See
-  [D7–D8](PLAN-S3-3B.md#planner-decisions-on-s3-3b3-human-may-overturn).
-  [D11](HANDOFF-S3-3C1-PLANNER.md#decision-d11--human-may-overturn) requires
-  genuine Stage 2 exports for compatibility evidence, including exact replay.
-  [D12](HANDOFF-S3-3C2-PLANNER.md#planner-decision-d12--human-may-overturn)
-  requires refusing reads before the highest imported accepted day, preserving
-  that lower bound, requirements and history through Stage 3 export/import.
-- **Planning:** rule 3 validates combined post-plan requirements. Ordinary walks
-  finish before restarting; after a stall, joint additions use exposure order,
-  then fewest added rows, with prior rows fixed and distinct-target slot charging
-  (including paid sharing at full budget). See
-  [D24–D26](HANDOFF-S3-3D1B-PLANNER.md#planner-decisions-human-may-overturn).
-  The joint frontier caps at four closing targets and ten helper targets:
-  at most `4 * 2**10 = 4096` sets per exposure per stalled walk before pruning.
-  A bounded miss moves on; it does not prove infeasibility. See the
-  [work bound and measured envelope](HANDOFF-S3-3D2-BUILDER.md) and
-  [D29](HANDOFF-S3-3D2-PLANNER.md). The audited sub-second results
-  apply to those workloads, not arbitrary fleets, history growth or storage.
-- **Packaging evidence:** [D30](HANDOFF-S3-3D3A-PLANNER.md) permits static
-  inspection and direct launch in this environment; direct-process evidence
-  does not establish a successful image build.
+Keep the sibling `stage-1/`, `stage-2/` and `stage-3/` checkouts in the
+repository layout for carried compatibility coverage. In particular,
+`tests/test_s4_e1_transfer.py` launches the unchanged sibling Stage 2 and Stage
+3 services to obtain genuine exports; an isolated copy of `stage-4/` is
+sufficient for the runtime/image, but not for this complete checkout-based test
+workflow. The suite can exceed two minutes. This delivery documentation update
+makes no new full-suite claim; criterion 23's live exercise remains a separate
+delivery gate.

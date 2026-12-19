@@ -60,4 +60,23 @@ documents the query, cutoff and import floors.
    against the allowlist, and Stage 4 and the index were checked clean
    after the commits. No 4D1 work was started.
 
+## Current-checkout rerun (`b8ef13d`)
+
+The implementation and six-criterion evidence above are already committed
+at `3eb6956` and `8ba5606`. Planner closed 4C3 at `18903cc`; this rerun
+records the result on the later checkout without changing service or test
+files. The full-suite count includes 4D1 and 4D2.
+
+From `stage-4/` on Python 3.12.3 with `PYTHONDONTWRITEBYTECODE=1`:
+
+| Command | Completed result | Exit |
+| --- | --- | --- |
+| `python3 -m unittest tests.test_s4_c3_known_reads -q` | `Ran 7 tests in 5.393s` / `OK` | 0 |
+| `python3 -m unittest discover -s tests -q` | `Ran 398 tests in 232.242s` / `OK` | 0 |
+
+Discovery ran once and was polled to completion. Temporary logs and state
+files were removed. Working-tree, index and `712d8a9..8ba5606` diff checks
+passed. The original 4C3 commit range matches the five-path allowlist;
+this update changes only the Builder handoff.
+
 NEXT: checker

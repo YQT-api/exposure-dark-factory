@@ -73,9 +73,10 @@ standard library only, no network at runtime. Stage 1 covers
 deployments, advisories, exposures and the daily patch plan; Stage 2
 adds four package ecosystems with their own version orderings,
 slot-sharing upgrades, yanks, freezes, and this operations dashboard.
-Stage 3 adds release dependencies and historical reads — all 28
-criteria Checker-approved, 319 tests. Stage 4 is in progress, approved
-through substage 4C3 with 381 tests."
+Stage 3 adds release dependencies and historical reads. Stage 4 adds
+amended and withdrawn advisories, late scans, accepted risk and
+failed-upgrade replanning — all 23 criteria Checker-approved, 409
+tests, and the fleet-scale gate answers in under 0.6 seconds."
 
 ## 3:40–4:30 — Repo and cost
 
@@ -91,10 +92,10 @@ file on recording day; prompt tokens dominate the spend."
 
 Show: room again, or title slide / README header.
 
-Say: "Stages 1 to 3 complete and Checker-approved, Stage 4 in progress.
-What nearly stopped the factory wasn't coordination — model relay
-balances ran out and the free fallback was delisted. A dark factory is
-only as autonomous as its least autonomous input. Thanks for watching."
+Say: "All four stages complete and Checker-approved. What nearly
+stopped the factory wasn't coordination — model relay balances ran out
+and the free fallback was delisted. A dark factory is only as
+autonomous as its least autonomous input. Thanks for watching."
 
 ---
 
@@ -104,8 +105,8 @@ only as autonomous as its least autonomous input. Thanks for watching."
 - [ ] One Planner -> Builder -> Checker handoff sequence shown
 - [ ] REVIEW-S3-3D1A-CHECKER.md veto shown (5 failures, 10.0.0 vs 2.0.0)
 - [ ] Service launched live, /health 200, dashboard or plan output shown
-- [ ] Test count shown (319 stage-3 / 381 stage-4 at 4C3)
+- [ ] Test count shown (319 stage-3 / 409 stage-4)
 - [ ] Cost numbers spoken (refresh from usage.json on recording day)
-- [ ] Stage reached stated honestly (1–3 complete, 4 in progress)
+- [ ] Stage reached stated honestly (all four stages complete)
 - [ ] Length ≤ 5:00, uploaded to YouTube (public or unlisted per rules),
       link added to submission form and SUBMISSION.md

@@ -91,6 +91,14 @@ def _insert_scan_snapshot(candidate, deployment_id, day, replay_key, projection)
     history[inherited:] = ordered
 
 
+def _copy_plan_candidate(original):
+    """Detach the head and history containers for an append-only plan commit."""
+    # Previously published history entries and the baseline image are read-only
+    # on this path. Late scans can rewrite history and must take a full copy.
+    return {name: value.copy() if name in ("history", "baseline") else copy.deepcopy(value)
+            for name, value in original.items()}
+
+
 def commit_mutation(store, original, caller, key, path, body, day, action=None, *, scan_deployment=None):
     """Run an action on a private candidate, then publish it in one replace."""
     old = replay(store, caller, key, path, body)
@@ -107,7 +115,8 @@ def commit_mutation(store, original, caller, key, path, body, day, action=None, 
             raise APIError(409, "stale_time", "stale time")
         if is_scan:
             _check_scan_releases(original, body)
-        candidate = copy.deepcopy(original)
+        candidate = (_copy_plan_candidate(original) if path == "/plans" and not is_scan
+                     else copy.deepcopy(original))
         if is_scan:
             projection = _stage_scan(candidate, scan_deployment, body)
             status, payload = 200, {"deployment": deployment_object(candidate, scan_deployment)}

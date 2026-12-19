@@ -146,6 +146,23 @@ class AcceptedSelectionTests(unittest.TestCase):
                     blocked["freezes"]["dep"] = [{"from": 0, "until": 0}]
                 self.assertEqual(planning.select_upgrades(blocked, 0, 2), [])
 
+    def test_joint_helper_uses_the_installed_version_on_each_deployment(self):
+        state = fixture([deployment(did) for did in ("z", "a")])
+        target(state, "app", OLD, req("helper", None, LATER), eco="wren")
+        target(state, "app", FIX, req("helper", LATER), eco="wren")
+        for ver in (OLD, FIX, LATER):
+            target(state, "helper", ver, eco="wren")
+        risk(state, "app", "APP", eco="wren")
+        risk(state, "helper", "HELPER", fixed=LATER, eco="wren")
+        for did in ("z", "a"):
+            installed(state, "helper", "app", did=did, eco="wren",
+                      upgrades=("helper",) if did == "a" else ())
+            accept_pair(state, "HELPER", did=did)
+        expected = [row(pkg, ver, did=did, eco="wren") for did in ("a", "z")
+                    for pkg, ver in (("app", FIX), ("helper", LATER))]
+        self.assertEqual(planning.select_upgrades(state, 0, 1), [])
+        self.assertEqual(planning.select_upgrades(state, 0, 2), expected)
+
     def test_fresh_ordered_results_for_reordered_inputs_without_mutation(self):
         state = dependency_fixture("z", "a")
         target(state, "helper", LATER)  # Both helper targets are legal; the earlier row wins.

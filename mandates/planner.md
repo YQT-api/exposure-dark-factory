@@ -1,5 +1,5 @@
 Harness: BAND SDK remote agent (custom seat_runner.py tool loop)
-Model: gpt-6-astra
+Model: gpt-6-astra, later qwen/qwen4-35b-a3b:free, finished on gpt-6.2-sol (OpenAI-compatible relays with failover)
 Provider: OpenAI-compatible relay API
 
 # Planner

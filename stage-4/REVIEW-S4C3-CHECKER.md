@@ -48,3 +48,66 @@ export and disk bytes unchanged.
 Removed this rerun's temporary files. Working-tree and index diff checks
 and the Builder commit-range diff check passed. Stage 4 and the index
 were clean before this update. This update changes only the Checker note.
+
+## Current-checkout reverification at `42c5db0` — approval unchanged
+
+Planner already closed 4C3 at `18903cc`. The Builder rerun at `42c5db0`
+changes only `HANDOFF-S4C3-BUILDER.md`; the runtime, tests and `RUN.md`
+are identical to the tested Builder base `b8ef13d`. The checks below
+cover 4C3 on the later checkout, not the active 4E1 transfer gate.
+
+1. **Query contract and precedence — PASS.** Both supported routes passed
+   the inclusive bounds, leading-zero and invalid-input checks. The
+   competing errors confirm `limit`/`after` before `as_of`, including
+   its inherited floor, and `as_of` before `known`. Deployment reads
+   still reject `known`.
+2. **Acceptance prefix and effective order — PASS.** At `as_of=4`, the
+   opening is day 2 with `known=4` despite the rewritten day-4 image;
+   it is day 4 with cutoffs 5 and 6, and no longer open at cutoff 7.
+   The refusal and retry add no moments. A separate prefix comparison
+   below also checks later-arriving scans tied on effective day.
+3. **Day-read fields and exploit knowledge — PASS.** On the no-request
+   day 10, the historical version, dependency path and deadline are
+   retained. Risk is 1,350 at `known=12` and 13,500 at `known=13` when
+   the backdated flag enters the prefix. Later severity and criticality
+   revisions remain outside the day-10 view.
+4. **Visibility, filters and pagination — PASS.** Current credentials,
+   team scope and deployment-filter `404`s still apply. In the plain
+   page after `dep/A`, `known=4` yields `dep/Z, edge/A` with `has_more`
+   true instead of the unqualified `edge/A, edge/Z` with `has_more`
+   false. Ecosystem and deployment filters and exclusive cursors pass.
+5. **Legacy floor, durability and isolation — PASS.** The genuine Stage 3
+   day-6 import rejects `known=5` on readable day-5 history, but not
+   plain `as_of=5` or `known=6`. The focused tests preserve native and
+   inherited read bytes after reopen and format-2 transfer, including
+   reordered native snapshot days. Valid and invalid reads leave raw
+   export and disk bytes unchanged.
+6. **Verification and scope — PASS.** Independently ran from `stage-4/`
+   on Python 3.12.3 with `PYTHONDONTWRITEBYTECODE=1`:
+
+   | Command/check | Completed result | Exit |
+   | --- | --- | --- |
+   | `python3 -m unittest tests.test_s4_c3_known_reads -q` | 7 tests in 5.431s — OK | 0 |
+   | `python3 -m unittest discover -s tests -q` | 398 tests in 228.222s — OK | 0 |
+   | Inline Checker saved-prefix comparison | 1 test in 1.219s — OK | 0 |
+
+   Discovery ran once and was polled to completion. Removed this run's
+   temporary artifacts. The working-tree, index, original Builder
+   range `712d8a9..8ba5606` and rerun range `b8ef13d..42c5db0` passed
+   `git diff --check`. The original five paths match the allowlist;
+   the rerun touches only the Builder handoff. Stage 4 and the index
+   were clean before this note.
+
+**Independent saved-prefix comparison.** Captured unqualified `as_of`
+responses from both routes at six live prefixes across two deployments.
+Then compared 122 `(route, as_of, known)` cases by HTTP status and raw
+body bytes, both before and after format-2 reset/import and disk reopen
+with reversed native snapshot days and stable ties. The history included
+an accepted-risk interval, a backdated flag, a late close, and two late
+scans on day 4 that reopened and closed the same pair. At `as_of=4`,
+`known=4` kept opening day 2 and `accepted_until=9`; `known=10` kept the
+interval but showed reopening day 4; `known=12` showed the pair closed.
+Valid and invalid reads called no replacement, mutation or planning
+entry point and did not change export or disk bytes. The first probe
+stopped on a Checker counting error (122 saved cases, not 130); the
+corrected count enabled the comparisons without any service change.

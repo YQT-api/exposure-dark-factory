@@ -2,7 +2,7 @@
 from collections import defaultdict
 from functools import cache, cmp_to_key
 from itertools import combinations
-from .exposures import (accepted_until, affected, deadline, lifetime_with_deadline,
+from .exposures import (accepted_until, deadline, lifetime_with_deadline,
                         release_for, requirement_holds, weight)
 from .validation import version, compare_versions
 
@@ -139,11 +139,15 @@ def _joint_allowed_set(check, key, closing, options, chosen, prior, paid, remain
 def select_upgrades(state, day, slots):
     if slots <= 0: return []
     advisories=defaultdict(list); releases=defaultdict(list); lifetimes=defaultdict(dict)
+
+    @cache
+    def parsed(eco, raw):
+        return version(raw, eco)
     for a in state['advisories'].values():
         if a.get('withdrawn_day') is None: advisories[a.get('ecosystem','plain'),a['package']].append(a)
     for r in state['releases'].values():
         if r['day']<=day and not r.get('yanked',False):
-            eco=r.get('ecosystem','plain'); releases[eco,r['package']].append((version(r['version'],eco),r['version']))
+            eco=r.get('ecosystem','plain'); releases[eco,r['package']].append((parsed(eco,r['version']),r['version']))
     for lifetime in state['exposures'].values():
         advisory = state['advisories'][lifetime['advisory_id']]
         if advisory.get('withdrawn_day') is None:
@@ -152,10 +156,41 @@ def select_upgrades(state, day, slots):
                 lifetime = lifetime_with_deadline(advisory, lifetime)
             key = lifetime['deployment_id'], advisory.get('ecosystem', 'plain'), advisory['package']
             lifetimes[key][advisory['advisory_id']] = lifetime
-    ranges={}; candidates=[]; retry_options={}; criticalities={}
+    @cache
+    def newer(eco, pkg, raw):
+        current = parsed(eco, raw)
+        return tuple((n, t) for n, t in releases[eco, pkg]
+                     if compare_versions(n, current, eco) > 0)
+
+    @cache
+    def affected_ranges(eco, pkg, target):
+        # Classify each target only when a scored package needs it. Reuse
+        # parsed bounds across targets and deployments.
+        n = parsed(eco, target)
+        safe, bad = set(), set()
+        for a in advisories[eco, pkg]:
+            affected = any(
+                (r['introduced'] is None or compare_versions(n, parsed(eco, r['introduced']), eco) >= 0)
+                and (r['fixed'] is None or compare_versions(n, parsed(eco, r['fixed']), eco) < 0)
+                for r in a['ranges']
+            )
+            (bad if affected else safe).add(a['advisory_id'])
+        return safe, bad
+
+    @cache
+    def joint_options(did):
+        # Unscored (including accepted-only) packages can still be helpers.
+        # Only enumerate their targets on deployments that reach joint search.
+        rows = []
+        for installed in state['scans'].get(did, {}).get('packages', []):
+            eco, pkg = installed.get('ecosystem', 'plain'), installed['package']
+            rows.extend(_upgrade((did, eco, pkg), target)
+                        for _, target in newer(eco, pkg, installed['version']))
+        return sorted(rows, key=_row_order)
+
+    candidates=[]; retry_options={}; criticalities={}
     retry_lifetimes = {}
     has_acceptances = bool(state.get('acceptances'))
-    joint_options = defaultdict(list)
     exposure_order = []
     for deployment in state['config']['deployments']:
         did=deployment['deployment_id']
@@ -165,41 +200,40 @@ def select_upgrades(state, day, slots):
         days = range(day, day + horizon)
         for installed in state['scans'].get(did,{}).get('packages',[]):
             eco, pkg = installed.get('ecosystem', 'plain'), installed['package']
-            pair, key = (eco, pkg), (did, eco, pkg)
-            opened = lifetimes[key]
+            key = did, eco, pkg
+            opened = lifetimes.get(key)
+            if not opened:
+                continue
             # D12: exclude covered closures for the entire plan. Keep the
             # full open set to distinguish continuous from new exposures.
             uncovered = opened
             if has_acceptances:
                 uncovered = {aid: life for aid, life in opened.items()
                              if accepted_until(state, did, aid, day) is None}
+            if not uncovered:
+                continue
             for aid, lifetime in uncovered.items():
                 exposure_order.append((-weight(state['advisories'][aid], lifetime,
                                                criticalities[did], day), did, aid, key))
-            if pair not in ranges:
-                ranges[pair]=[(n,t,{a['advisory_id'] for a in advisories[pair] if not affected(a,t)},{a['advisory_id'] for a in advisories[pair] if affected(a,t)}) for n,t in releases[pair]]
             values = {}
-            if uncovered:
-                for a in advisories[pair]:
-                    aid = a['advisory_id']
-                    score_days = days
-                    if aid in uncovered:
-                        lifetime = uncovered[aid]
-                    elif aid not in opened:
-                        # Re-entry opens on the plan day, but a surviving
-                        # pair acceptance still masks each day it covers.
-                        lifetime = {'fix_by': deadline(day, a['severity'])}
-                        if has_acceptances:
-                            score_days = (d for d in days if accepted_until(state, did, aid, d) is None)
-                    else:
-                        continue
-                    values[aid] = sum(weight(a, lifetime, criticalities[did], d)
-                                      for d in score_days) * (1000 + a['likelihood'])
-            current=version(installed['version'],eco); best=None; options=[]
-            for n,t,safe,bad in ranges[pair]:
-                if compare_versions(n,current,eco)<=0: continue
-                # Eligible helper targets need not close a scored exposure.
-                joint_options[did].append(_upgrade(key, t))
+            for a in advisories[eco, pkg]:
+                aid = a['advisory_id']
+                score_days = days
+                if aid in uncovered:
+                    lifetime = uncovered[aid]
+                elif aid not in opened:
+                    # Re-entry opens on the plan day, but a surviving
+                    # pair acceptance still masks each day it covers.
+                    lifetime = {'fix_by': deadline(day, a['severity'])}
+                    if has_acceptances:
+                        score_days = (d for d in days if accepted_until(state, did, aid, d) is None)
+                else:
+                    continue
+                values[aid] = sum(weight(a, lifetime, criticalities[did], d)
+                                  for d in score_days) * (1000 + a['likelihood'])
+            best, options = None, []
+            for n, t in newer(eco, pkg, installed['version']):
+                safe, bad = affected_ranges(eco, pkg, t)
                 closed = uncovered.keys() & safe
                 if not closed: continue
                 gain = sum(values[i] for i in closed)
@@ -217,8 +251,6 @@ def select_upgrades(state, day, slots):
     for c in candidates:
         score,did,eco,pkg,n,t=c; key=(eco,pkg,t) if eco!='plain' else (eco,did,pkg,t); groups[key].append(c)
     exposure_order.sort()
-    for options in joint_options.values():
-        options.sort(key=_row_order)
 
     check = _requirements_checker(state)
     chosen = {}
@@ -276,7 +308,9 @@ def select_upgrades(state, day, slots):
             if key in chosen:
                 continue
             closing = [t for _, t, closed in retry_options.get(key, ()) if aid in closed]
-            additions = _joint_allowed_set(check, key, closing, joint_options[did], chosen,
+            if not closing:
+                continue
+            additions = _joint_allowed_set(check, key, closing, joint_options(did), chosen,
                                            by_deployment[did], paid, slots - len(paid))
             if additions is not None:
                 for upgrade in additions:

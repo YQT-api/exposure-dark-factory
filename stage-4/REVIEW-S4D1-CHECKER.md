@@ -28,3 +28,20 @@ Each requested command ran once from `stage-4/`. Discovery was launched once in 
 | `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q` | 389 | 0 | OK (190.746s) |
 
 An additional loopback HTTP probe exited 0. On a day-0 exploited pair, accepting `[0,0]` returned `accepted_until: 0` and reduced risk from 2700 to 0 without changing either open count; advancing to day 1 restored risk to 2700. After a late empty day-0 scan, `as_of=0&known=0` still showed the accepted row and `as_of=0&known=1` did not. A stale retry returned the original `201` bytes without changing disk bytes, and reopening the file reproduced the live state.
+
+## Independent recheck of `e6c77b9`
+
+The named candidate was already approved in `2da9bb0` and the shared branch had moved on. I rechecked the exact candidate from a temporary `git archive` extraction, including the frozen stages used by the import tests. The candidate diff contains the 11 authorized Stage 4 files plus the Builder handoff. The inherited test edits only account for the new exposure field; no frozen stage or root path changed. `git diff --check e6c77b9^ e6c77b9` and `git diff --cached --check` both passed.
+
+| Command (from the candidate's `stage-4/`, Python 3.12.3) | Result |
+| --- | --- |
+| `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests.test_s4_d1_acceptances -q` | 8 tests, 7.015s, exit 0 |
+| `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q` | 389 tests, 244.256s, exit 0 |
+
+Discovery was launched once in the background and polled to its recorded exit status. I also ran a separate loopback HTTP probe with two deployments and one day-0 exploited advisory:
+
+- **12 — PASS.** An invalid interval for a missing deployment returned `422 validation_failed` without a write. A team and ops each saved an interval using the same key. After rotating the team's token and reopening the disk store, the old token returned `401`; the new token replayed the original `201` bytes and rejected a different valid `until` with `409 idempotency_key_reuse`. Neither wrote to disk. The focused run also reproduced the freeze-consistent stale-time/ownership/open-pair ordering and atomic save failure/retry behavior.
+- **13 — PASS.** The later `[9,10]` interval did not supersede `[8,12]`: `accepted_until` was `12` on day 12 and `null` on day 13. After recording a late empty day-8 scan on day 13, the accepted row remained visible at `as_of=9&known=12` but was absent at `as_of=9&known=13`. A late day-10 scan reopened the pair with `opened_day: 10` and `accepted_until: 12` on that historical day. Disk reopen reproduced the selected views byte for byte.
+- **14 — PASS.** In that probe, risk went from `22500` to `9000` under coverage and back to `22500` at expiry; overdue went `2 → 1 → 2`, while both open counts stayed at two. The focused run confirmed the unchanged dashboard mapping: accepted exploited rows show `exploited`, and accepted unexploited rows show `open`.
+
+4D1 remains **APPROVED** for SPEC-4 criteria 12–14. This recheck makes no ruling on later gates.

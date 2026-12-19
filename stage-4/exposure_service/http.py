@@ -8,7 +8,7 @@ from .auth import authenticate, authorize
 from .validation import (APIError, identifier, integer, invalid, parse_json,
                          object_fields, package, version, version_range,
                          array, windows, string, ecosystem, same_version)
-from .mutations import commit_mutation
+from .mutations import commit_mutation, replay
 from .exposures import reconcile
 from .reads import check_history_floor, deployment_object, list_exposures, summary, state_at
 from .planning import select_upgrades
@@ -238,6 +238,16 @@ class Handler(BaseHTTPRequestHandler):
         if not b["ranges"]: invalid("At least one range is required")
         for r in b["ranges"]: version_range(r,eco)
         integer(b["severity"],0,100); integer(b["likelihood"],0,1000); day=integer(b["day"])
+        if len(b["ranges"]) > 10:
+            # Only exact completed retries can skip the count check. A key
+            # collision here is still a validation failure, before mutation.
+            try:
+                previous = replay(self.server.store,c,k,"/advisories",b)
+            except APIError as error:
+                if error.code != "idempotency_key_reuse": raise
+                previous = None
+            if previous is not None: return previous
+            invalid("Expected 1 to 10 ranges")
         aid=b["advisory_id"]
         def act(s):
             if aid in s["advisories"]: raise APIError(409,"already_exists","Advisory already exists")
